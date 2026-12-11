@@ -1,15 +1,9 @@
-# CIS 285 Final Project Starter (Spliit)
+# CIS 285 Final Project
+## Name: Mark Popkov
+## Feature: Expense tags
 
-This repository is the **starter template** for the CIS 285 Software Engineering Tools final project at the University of Michigan–Dearborn. It contains [Spliit](https://github.com/spliit-app/spliit) (MIT License, by Sebastien Castiel and contributors), copied from upstream commit [`f293974`](https://github.com/spliit-app/spliit/commit/f293974bb3f0da063c1ced76a4abeb48eddee1e3) (Nov 12, 2026), plus a dev container set up for GitHub Codespaces.
+This revision adds tags to expenses, which allow you to add any kind of text as a tag onto an expense, in order to sort and manage by tags. To demo, create a codespace on the main branch, and navigate to the URL routed to by port 3000 (close and reopen this port manually if you get a Bad Gateway). The project plan and docs can be found in the `docs/final/` directory. Credit to the Spliit project which this variation is developed from.
 
-## Students: getting started
-
-1. Click **Use this template → Create a new repository**. Name it `cis285-final-<uniqname>` and make it **Public**.
-2. In your new repository, click **Code → Codespaces → Create codespace on main**. The first build takes 5–8 minutes.
-3. **Wait for setup to finish.** The terminal appears before setup is done; dependencies and database migrations keep installing in the background (watch it with `Ctrl+Shift+P` → **Codespaces: View Creation Log**). If you see `next: not found`, setup is still running — wait a few minutes and try again. When setup finishes, the app starts automatically (`npm run dev`). Open port **3000** from the **Ports** tab.
-4. Follow the final project instructions on Canvas.
-
-**Do not modify the `.devcontainer/` folder or the existing migrations in `prisma/migrations/`.** The instructor grades by creating a Codespace on your `main` branch with exactly this configuration.
 
 ### Troubleshooting
 
