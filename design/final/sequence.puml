@@ -1,0 +1,43 @@
+@startuml
+title Expense tags — assignment and filtering
+
+actor User
+participant "Expense form / list UI\nExpenseForm, ExpenseList" as UI
+participant "tRPC React client\nTanStack Query" as Client
+participant "Next.js /api/trpc route" as Route
+participant "tRPC procedures\ncreate/update/list" as Procedures
+participant "Shared operations\nsrc/lib/api.ts" as Api
+database "Prisma / PostgreSQL" as DB
+
+alt Create or update an expense
+  User -> UI: Select or enter tags and save
+  UI -> Client: groups.expenses.create/update\n(expense values, tag names)
+  Client -> Route: POST /api/trpc
+  Route -> Procedures: Dispatch mutation
+  Procedures -> Procedures: Validate with expenseFormSchema
+  Procedures -> Api: createExpense / updateExpense
+  Api -> DB: Transaction: resolve group tags\nand write expense/tag associations
+  DB --> Api: Expense with assigned tags
+  Api --> Procedures: Saved expense
+  Procedures --> Route: Mutation result
+  Route --> Client: tRPC response
+  Client --> UI: Resolve mutation
+  UI -> Client: Invalidate expenses and stats
+  UI --> User: Show saved expense
+else Filter the expense list
+  User -> UI: Select one or more tag filters
+  UI -> Client: groups.expenses.list\n(groupId, tagIds, search, cursor)
+  Client -> Route: GET /api/trpc
+  Route -> Procedures: Dispatch paginated query
+  Procedures -> Procedures: Validate group, tag IDs, and cursor
+  Procedures -> Api: getGroupExpenses with filters
+  Api -> DB: Query group expenses matching\nany selected tag before pagination
+  DB --> Api: Page of expenses and tags
+  Api --> Procedures: Filtered page and next cursor
+  Procedures --> Route: Query result
+  Route --> Client: tRPC response
+  Client --> UI: Render cards and tag badges
+  UI --> User: Show matching expenses
+end
+
+@enduml

@@ -96,6 +96,26 @@ export async function createExpense(
           })),
         },
       },
+      tags: {
+        create: expenseFormValues.tags.map((name) => ({
+          tag: {
+            connectOrCreate: {
+              where: {
+                groupId_normalizedName: {
+                  groupId,
+                  normalizedName: name.toLowerCase(),
+                },
+              },
+              create: {
+                id: randomId(),
+                name,
+                normalizedName: name.toLowerCase(),
+                group: { connect: { id: groupId } },
+              },
+            },
+          },
+        })),
+      },
       isReimbursement: expenseFormValues.isReimbursement,
       documents: {
         createMany: {
@@ -273,84 +293,116 @@ export async function updateExpense(
     updatedAnchorDay,
   )
 
-  return prisma.expense.update({
-    where: { id: expenseId },
-    data: {
-      expenseDate: expenseFormValues.expenseDate,
-      amount: expenseFormValues.amount,
-      originalAmount: expenseFormValues.originalAmount,
-      originalCurrency: expenseFormValues.originalCurrency,
-      conversionRate: expenseFormValues.conversionRate,
-      title: expenseFormValues.title,
-      categoryId: expenseFormValues.category,
-      paidById: expenseFormValues.paidBy,
-      splitMode: expenseFormValues.splitMode,
-      recurrenceRule: expenseFormValues.recurrenceRule,
-      paidFor: {
-        create: expenseFormValues.paidFor
-          .filter(
-            (p) =>
-              !existingExpense.paidFor.some(
-                (pp) => pp.participantId === p.participant,
-              ),
-          )
-          .map((paidFor) => ({
+  const updateData = {
+    expenseDate: expenseFormValues.expenseDate,
+    amount: expenseFormValues.amount,
+    originalAmount: expenseFormValues.originalAmount,
+    originalCurrency: expenseFormValues.originalCurrency,
+    conversionRate: expenseFormValues.conversionRate,
+    title: expenseFormValues.title,
+    categoryId: expenseFormValues.category,
+    paidById: expenseFormValues.paidBy,
+    splitMode: expenseFormValues.splitMode,
+    recurrenceRule: expenseFormValues.recurrenceRule,
+    paidFor: {
+      create: expenseFormValues.paidFor
+        .filter(
+          (p) =>
+            !existingExpense.paidFor.some(
+              (pp) => pp.participantId === p.participant,
+            ),
+        )
+        .map((paidFor) => ({
+          participantId: paidFor.participant,
+          shares: paidFor.shares,
+        })),
+      update: expenseFormValues.paidFor.map((paidFor) => ({
+        where: {
+          expenseId_participantId: {
+            expenseId,
             participantId: paidFor.participant,
-            shares: paidFor.shares,
-          })),
-        update: expenseFormValues.paidFor.map((paidFor) => ({
+          },
+        },
+        data: {
+          shares: paidFor.shares,
+        },
+      })),
+      deleteMany: existingExpense.paidFor.filter(
+        (paidFor) =>
+          !expenseFormValues.paidFor.some(
+            (pf) => pf.participant === paidFor.participantId,
+          ),
+      ),
+    },
+    recurringExpenseLink: {
+      ...(isCreateRecurrenceExpenseLink
+        ? {
+            create: newRecurringExpenseLink,
+          }
+        : {}),
+      ...(isUpdateRecurrenceExpenseLink
+        ? {
+            update: {
+              nextExpenseDate: updatedRecurrenceExpenseLinkNextExpenseDate,
+              anchorDay: updatedAnchorDay,
+            },
+          }
+        : {}),
+      delete: isDeleteRecurrenceExpenseLink,
+    },
+    isReimbursement: expenseFormValues.isReimbursement,
+    documents: {
+      connectOrCreate: expenseFormValues.documents.map((doc) => ({
+        create: doc,
+        where: { id: doc.id },
+      })),
+      deleteMany: existingExpense.documents
+        .filter(
+          (existingDoc) =>
+            !expenseFormValues.documents.some(
+              (doc) => doc.id === existingDoc.id,
+            ),
+        )
+        .map((doc) => ({
+          id: doc.id,
+        })),
+    },
+    notes: expenseFormValues.notes,
+  }
+
+  return prisma.$transaction(async (transaction) => {
+    const tags = await Promise.all(
+      expenseFormValues.tags.map((name) =>
+        transaction.tag.upsert({
           where: {
-            expenseId_participantId: {
-              expenseId,
-              participantId: paidFor.participant,
+            groupId_normalizedName: {
+              groupId,
+              normalizedName: name.toLowerCase(),
             },
           },
-          data: {
-            shares: paidFor.shares,
+          update: {},
+          create: {
+            id: randomId(),
+            groupId,
+            name,
+            normalizedName: name.toLowerCase(),
           },
-        })),
-        deleteMany: existingExpense.paidFor.filter(
-          (paidFor) =>
-            !expenseFormValues.paidFor.some(
-              (pf) => pf.participant === paidFor.participantId,
-            ),
-        ),
-      },
-      recurringExpenseLink: {
-        ...(isCreateRecurrenceExpenseLink
-          ? {
-              create: newRecurringExpenseLink,
-            }
-          : {}),
-        ...(isUpdateRecurrenceExpenseLink
-          ? {
-              update: {
-                nextExpenseDate: updatedRecurrenceExpenseLinkNextExpenseDate,
-                anchorDay: updatedAnchorDay,
-              },
-            }
-          : {}),
-        delete: isDeleteRecurrenceExpenseLink,
-      },
-      isReimbursement: expenseFormValues.isReimbursement,
-      documents: {
-        connectOrCreate: expenseFormValues.documents.map((doc) => ({
-          create: doc,
-          where: { id: doc.id },
-        })),
-        deleteMany: existingExpense.documents
-          .filter(
-            (existingDoc) =>
-              !expenseFormValues.documents.some(
-                (doc) => doc.id === existingDoc.id,
-              ),
-          )
-          .map((doc) => ({
-            id: doc.id,
-          })),
-      },
-      notes: expenseFormValues.notes,
-    },
+          select: { id: true },
+        }),
+      ),
+    )
+
+    await transaction.expenseTag.deleteMany({ where: { expenseId } })
+    if (tags.length > 0) {
+      await transaction.expenseTag.createMany({
+        data: tags.map(({ id }) => ({ expenseId, tagId: id })),
+      })
+    }
+
+    return transaction.expense.update({
+      where: { id: expenseId },
+      data: updateData,
+    })
   })
 }
 
@@ -407,9 +459,22 @@ export async function getCategories() {
   return prisma.category.findMany()
 }
 
+export async function getGroupTags(groupId: string) {
+  return prisma.tag.findMany({
+    where: { groupId },
+    select: { id: true, name: true },
+    orderBy: { name: 'asc' },
+  })
+}
+
 export async function getGroupExpenses(
   groupId: string,
-  options?: { offset?: number; length?: number; filter?: string },
+  options?: {
+    offset?: number
+    length?: number
+    filter?: string
+    tagIds?: string[]
+  },
 ) {
   await createRecurringExpenses()
 
@@ -430,6 +495,11 @@ export async function getGroupExpenses(
           shares: true,
         },
       },
+      tags: {
+        select: {
+          tag: { select: { id: true, name: true } },
+        },
+      },
       splitMode: true,
       recurrenceRule: true,
       title: true,
@@ -443,6 +513,14 @@ export async function getGroupExpenses(
             { title: { contains: options.filter, mode: 'insensitive' } },
             { notes: { contains: options.filter, mode: 'insensitive' } },
           ]
+        : undefined,
+      tags: options?.tagIds?.length
+        ? {
+            some: {
+              tagId: { in: options.tagIds },
+              tag: { groupId },
+            },
+          }
         : undefined,
     },
     orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
@@ -495,6 +573,7 @@ export async function getExpense(groupId: string, expenseId: string) {
       category: true,
       documents: true,
       recurringExpenseLink: true,
+      tags: { include: { tag: { select: { id: true, name: true } } } },
     },
   })
 }

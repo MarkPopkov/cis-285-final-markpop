@@ -1,0 +1,66 @@
+@startuml
+title Spliit — high-level component architecture
+
+left to right direction
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+
+actor "User" as User
+
+package "Browser" {
+  component "Rendered pages\nand interactive UI" as BrowserUI
+  component "tRPC React client\n+ TanStack Query" as TrpcClient
+}
+
+package "Next.js application" {
+  component "App Router pages,\nlayouts and feature UI\nsrc/app/**, src/components/**" as AppPages
+  component "API route handlers\n/api/trpc, exports,\nuploads, health, cron" as ApiRoutes
+  component "tRPC fetch adapter\n/api/trpc/[trpc]" as TrpcAdapter
+}
+
+package "tRPC API layer" {
+  component "App router\n(src/trpc/routers/_app)" as AppRouter
+  component "Groups and categories\nprocedures" as Procedures
+  component "tRPC initialization,\ncontext and SuperJSON" as TrpcRuntime
+}
+
+package "Shared server logic (src/lib)" {
+  component "Domain/data operations\napi.ts" as DomainApi
+  component "Validation schemas\nschemas.ts" as Schemas
+  component "Balances, splits,\nrecurrence, currency,\nanalytics and utilities" as SharedLogic
+  component "Prisma client\n+ PostgreSQL adapter" as PrismaClient
+  component "Scheduled group deletion\nand upload cleanup" as Deletion
+}
+
+database "PostgreSQL" as Postgres
+cloud "S3-compatible\nobject storage" as ObjectStorage
+cloud "OpenAI-compatible\nAPI (optional receipt extraction)" as AIService
+
+User --> BrowserUI
+BrowserUI --> AppPages : HTTP navigation / rendered UI
+AppPages --> BrowserUI : HTML and client components
+BrowserUI --> TrpcClient : queries and mutations
+TrpcClient --> TrpcAdapter : HTTP GET / POST\nSuperJSON payloads
+ApiRoutes --> TrpcAdapter : dispatches /api/trpc
+TrpcAdapter --> TrpcRuntime : request context / transformer
+TrpcRuntime --> AppRouter
+AppRouter --> Procedures
+Procedures --> Schemas : validate inputs
+Procedures --> DomainApi : invoke operations
+DomainApi --> SharedLogic : business calculations
+DomainApi --> PrismaClient : read / write
+PrismaClient --> Postgres : Prisma via pg adapter
+ApiRoutes --> PrismaClient : export and health routes
+ApiRoutes --> Deletion : scheduled purge
+Deletion --> PrismaClient : query / delete records
+Deletion --> ObjectStorage : remove stored documents
+ApiRoutes --> ObjectStorage : configure document uploads
+BrowserUI --> ObjectStorage : upload documents
+AppPages --> AIService : optional receipt extraction
+
+note bottom of SharedLogic
+  The Prisma schema models groups,
+  participants, expenses, splits,
+  categories, documents and activities.
+end note
+@enduml

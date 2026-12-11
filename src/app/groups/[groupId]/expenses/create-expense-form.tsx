@@ -19,6 +19,9 @@ export function CreateExpenseForm({
 
   const { data: categoriesData } = trpc.categories.list.useQuery()
   const categories = categoriesData?.categories
+  const { data: tagSuggestions = [] } = trpc.groups.tags.list.useQuery({
+    groupId,
+  })
 
   const { mutateAsync: createExpenseMutateAsync } =
     trpc.groups.expenses.create.useMutation()
@@ -38,6 +41,7 @@ export function CreateExpenseForm({
     <ExpenseForm
       group={group}
       categories={categories}
+      tagSuggestions={tagSuggestions}
       expenseId={expenseId}
       onSubmit={async (expenseFormValues, participantId) => {
         try {

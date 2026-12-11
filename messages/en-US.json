@@ -28,10 +28,13 @@
     "create": "Create expense",
     "createFirst": "Create the first one",
     "noExpenses": "Your group doesn’t contain any expense yet.",
+    "noFilteredExpenses": "No expenses match your search or selected tags.",
     "export": "Export",
     "exportJson": "Export to JSON",
     "exportCsv": "Export to CSV",
     "searchPlaceholder": "Search for an expense…",
+    "tagFilter": "Filter by tags",
+    "clearTagFilter": "Clear",
     "ActiveUserModal": {
       "title": "Who are you?",
       "description": "Tell us which participant you are to let us customize how the information is displayed.",
@@ -54,7 +57,8 @@
     "everyone": "everyone",
     "receivedBy": "Received by <strong>{paidBy}</strong> for <paidFor></paidFor>",
     "yourBalance": "Your balance:",
-    "notInvolved": "You are not involved"
+    "notInvolved": "You are not involved",
+    "tags": "Tags"
   },
   "Groups": {
     "myGroups": "My groups",
@@ -247,6 +251,13 @@
       },
       "splitModeDescription": "Select how to split the expense.",
       "attachDescription": "See and attach receipts to the expense."
+    },
+    "tagField": {
+      "label": "Tags",
+      "placeholder": "Enter a tag",
+      "description": "Add up to 20 tags. Existing group tags are suggested.",
+      "add": "Add",
+      "remove": "Remove {tag}"
     },
     "amountField": {
       "label": "Amount"
@@ -494,6 +505,10 @@
     "max200": "Enter at most 200 characters.",
     "max5000": "Enter at most 5,000 characters.",
     "max10000": "Enter at most 10,000 characters.",
+    "tagNameRequired": "Enter a tag name.",
+    "tagNameTooLong": "Enter a tag name with at most 40 characters.",
+    "tooManyTags": "An expense can have at most 20 tags.",
+    "duplicateTag": "Tag names must be unique, ignoring case.",
     "duplicateParticipantName": "Another participant already has this name.",
     "titleRequired": "Please enter a title.",
     "invalidNumber": "Invalid number.",
