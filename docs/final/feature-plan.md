@@ -73,3 +73,15 @@ Add a group-scoped `Tag` model with `id`, `groupId`, `name`, and `normalizedName
 ### Sequence diagram
 
 See [sequence.puml](../../design/final/sequence.puml). It traces tag assignment during create/edit through the tRPC procedure and Prisma writes, and tag filtering through the paginated list query.
+
+## Test results
+
+| Requirement | Test | Pass/fail |
+| --- | --- | --- |
+| Tag validation and duplicate handling | `src/lib/schemas.test.ts` via `npm test` | Pass |
+| Tag creation, reuse, replacement, group-scoped filtering, and paginated query | `src/lib/api.test.ts` via `npm test` | Pass |
+| Database schema and migration | `prisma migrate dev` generated and applied `20261210201748_add_expense_tags` | Pass |
+| Idempotent demo data | Ran `npm run seed:demo` twice; both runs completed | Pass |
+| Complete unit test suite | `npm test` — 42 suites, 526 tests | Pass |
+| Type safety | `npm run check-types` | Pass |
+| Repository formatting check | `npm run check-formatting` reports existing formatting issues in `src/AI_LOG.md` and `src/plan_outline.md`; neither file was changed for this feature | Fail (pre-existing) |

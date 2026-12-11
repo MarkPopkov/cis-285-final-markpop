@@ -2,6 +2,12 @@
 
 import { ExpenseCard } from '@/app/groups/[groupId]/expenses/expense-card'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import { SearchBar } from '@/components/ui/search-bar'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -12,6 +18,7 @@ import {
 import { getCurrencyFromGroup } from '@/lib/utils'
 import { trpc } from '@/trpc/client'
 import dayjs from 'dayjs'
+import { ChevronDown } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { forwardRef, useEffect, useMemo, useState } from 'react'
@@ -23,8 +30,11 @@ const PAGE_SIZE = 20
 
 export function ExpenseList() {
   const { groupId, group } = useCurrentGroup()
+  const t = useTranslations('Expenses')
   const [searchText, setSearchText] = useState('')
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
   const [debouncedSearchText] = useDebounce(searchText, 300)
+  const { data: tags = [] } = trpc.groups.tags.list.useQuery({ groupId })
 
   const participants = group?.participants
 
@@ -55,9 +65,55 @@ export function ExpenseList() {
         maxLength={200}
         onValueChange={(value) => setSearchText(value)}
       />
+      {tags.length > 0 && (
+        <div className="px-4 sm:px-6 pb-3">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm">
+                {t('tagFilter')}
+                {selectedTagIds.length > 0 && ` (${selectedTagIds.length})`}
+                <ChevronDown className="ml-2 h-4 w-4" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-64">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-medium">{t('tagFilter')}</span>
+                <Button
+                  variant="link"
+                  size="sm"
+                  disabled={selectedTagIds.length === 0}
+                  onClick={() => setSelectedTagIds([])}
+                >
+                  {t('clearTagFilter')}
+                </Button>
+              </div>
+              <div className="grid gap-2">
+                {tags.map(({ id, name }) => (
+                  <label key={id} className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={selectedTagIds.includes(id)}
+                      onCheckedChange={(checked) =>
+                        setSelectedTagIds((selected) =>
+                          checked
+                            ? [...selected, id]
+                            : selected.filter(
+                                (selectedId) => selectedId !== id,
+                              ),
+                        )
+                      }
+                    />
+                    {name}
+                  </label>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
+      )}
       <ExpenseListForSearch
         groupId={groupId}
         searchText={debouncedSearchText}
+        tagIds={selectedTagIds}
       />
     </>
   )
@@ -66,9 +122,11 @@ export function ExpenseList() {
 const ExpenseListForSearch = ({
   groupId,
   searchText,
+  tagIds,
 }: {
   groupId: string
   searchText: string
+  tagIds: string[]
 }) => {
   const utils = trpc.useUtils()
   const { group } = useCurrentGroup()
@@ -89,7 +147,7 @@ const ExpenseListForSearch = ({
     isLoading: expensesAreLoading,
     fetchNextPage,
   } = trpc.groups.expenses.list.useInfiniteQuery(
-    { groupId, limit: PAGE_SIZE, filter: searchText },
+    { groupId, limit: PAGE_SIZE, filter: searchText, tagIds },
     { getNextPageParam: ({ nextCursor }) => nextCursor },
   )
   // Memoised so the bucketing below is only redone when a page arrives, not on
@@ -117,12 +175,18 @@ const ExpenseListForSearch = ({
   if (expenses.length === 0)
     return (
       <p className="px-6 text-sm py-6">
-        {t('noExpenses')}{' '}
-        <Button variant="link" asChild className="-m-4">
-          <Link href={`/groups/${groupId}/expenses/create`}>
-            {t('createFirst')}
-          </Link>
-        </Button>
+        {tagIds.length > 0 || searchText ? (
+          t('noFilteredExpenses')
+        ) : (
+          <>
+            {t('noExpenses')}{' '}
+            <Button variant="link" asChild className="-m-4">
+              <Link href={`/groups/${groupId}/expenses/create`}>
+                {t('createFirst')}
+              </Link>
+            </Button>
+          </>
+        )}
       </p>
     )
 

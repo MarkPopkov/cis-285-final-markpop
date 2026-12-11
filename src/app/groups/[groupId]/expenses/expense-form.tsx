@@ -2,6 +2,7 @@ import { CategorySelector } from '@/components/category-selector'
 import { CurrencySelector } from '@/components/currency-selector'
 import { ExpenseDocumentsInput } from '@/components/expense-documents-input'
 import { SubmitButton } from '@/components/submit-button'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -172,6 +173,7 @@ async function persistDefaultSplittingOptions(
 export function ExpenseForm({
   group,
   categories,
+  tagSuggestions,
   expense,
   expenseId,
   onSubmit,
@@ -180,6 +182,7 @@ export function ExpenseForm({
 }: {
   group: NonNullable<AppRouterOutput['groups']['get']['group']>
   categories: AppRouterOutput['categories']['list']['categories']
+  tagSuggestions: AppRouterOutput['groups']['tags']['list']
   expense?: AppRouterOutput['groups']['expenses']['get']['expense']
   /**
    * The id a new expense will be created with. Only the split preview reads
@@ -247,6 +250,7 @@ export function ExpenseForm({
           isReimbursement: expense.isReimbursement,
           documents: expense.documents,
           notes: expense.notes ?? '',
+          tags: expense.tags.map(({ tag }) => tag.name),
           recurrenceRule: expense.recurrenceRule ?? undefined,
         }
       : isRepayment
@@ -277,6 +281,7 @@ export function ExpenseForm({
             saveDefaultSplittingOptions: false,
             documents: [],
             notes: '',
+            tags: [],
             recurrenceRule: RecurrenceRule.NONE,
           }
         : {
@@ -308,9 +313,11 @@ export function ExpenseForm({
                 ]
               : [],
             notes: '',
+            tags: [],
             recurrenceRule: RecurrenceRule.NONE,
           },
   })
+  const [tagDraft, setTagDraft] = useState('')
   const [isCategoryLoading, setCategoryLoading] = useState(false)
   const activeUserId = useActiveUser(group.id)
   const sendEvent = useAnalytics()
@@ -981,6 +988,87 @@ export function ExpenseForm({
                   <FormMessage />
                 </FormItem>
               )}
+            />
+            <FormField
+              control={form.control}
+              name="tags"
+              render={({ field }) => {
+                const selectedTags = field.value ?? []
+                const addTag = () => {
+                  const name = tagDraft.trim()
+                  if (!name) return
+                  field.onChange([...selectedTags, name])
+                  setTagDraft('')
+                }
+
+                return (
+                  <FormItem className="sm:order-6">
+                    <FormLabel>{t('tagField.label')}</FormLabel>
+                    <div className="flex gap-2">
+                      <FormControl>
+                        <Input
+                          className="text-base"
+                          value={tagDraft}
+                          maxLength={40}
+                          list={`tag-suggestions-${group.id}`}
+                          placeholder={t('tagField.placeholder')}
+                          onChange={(event) => setTagDraft(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault()
+                              addTag()
+                            }
+                          }}
+                        />
+                      </FormControl>
+                      <datalist id={`tag-suggestions-${group.id}`}>
+                        {tagSuggestions.map(({ id, name }) => (
+                          <option key={id} value={name} />
+                        ))}
+                      </datalist>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={addTag}
+                      >
+                        {t('tagField.add')}
+                      </Button>
+                    </div>
+                    <FormDescription>
+                      {t('tagField.description')}
+                    </FormDescription>
+                    {selectedTags.length > 0 && (
+                      <div
+                        className="flex flex-wrap gap-2"
+                        aria-label={t('tagField.label')}
+                      >
+                        {selectedTags.map((tag, index) => (
+                          <Badge
+                            key={`${tag}-${index}`}
+                            variant="secondary"
+                            className="gap-1"
+                          >
+                            {tag}
+                            <button
+                              type="button"
+                              aria-label={t('tagField.remove', { tag })}
+                              className="ml-1 rounded-full hover:text-destructive"
+                              onClick={() =>
+                                field.onChange(
+                                  selectedTags.filter((_, i) => i !== index),
+                                )
+                              }
+                            >
+                              ×
+                            </button>
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )
+              }}
             />
             <FormField
               control={form.control}
